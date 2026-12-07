@@ -1,4 +1,4 @@
-# Advanced Requirements Engineering BDD Spring Boot Demo
+# Advanced Requirements Engineering BDD Spring Boot
 
 RE BDD acceptance-test scenario results for seamless E-commerce art gallery web app using Spring Boot.
 
