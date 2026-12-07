@@ -1,0 +1,213 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - README.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        run: rustup toolchain install stable --profile minimal
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Build
+        run: |
+          if [ -f .github/site/package-lock.json ]; then
+            npm --prefix .github/site ci --no-audit --no-fund
+          else
+            npm --prefix .github/site install --no-audit --no-fund
+          fi
+          npm --prefix .github/site run build
+          cargo +stable build --release
+          mkdir -p _tool/site/dist
+          cp target/release/advanced-requirements-eng _tool/report
+          cp .github/site/dist/{app.js,style.css} _tool/site/dist/
+          cp .github/site/locales.json _tool/site/
+
+      - name: Plan
+        id: plan
+        run: |
+          matrix=$(_tool/report plan)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporting-tool
+          path: _tool/
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    needs: compile
+    uses: ./.github/workflows/test.yml
+    secrets: inherit
+
+    with:
+      matrix: ${{ needs.compile.outputs.matrix }}
+
+    permissions:
+      contents: read
+
+  build:
+    needs: [compile, test]
+    if: ${{ always() && !cancelled() && needs.compile.result == 'success' }}
+    runs-on: ubuntu-26.04
+
+    outputs:
+      all_passed: ${{ steps.site.outputs.all_passed }}
+
+    permissions:
+      contents: read
+      pages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download Tool
+        uses: actions/download-artifact@v8
+        with:
+          name: reporting-tool
+          path: _tool
+
+      - name: Download Reports
+        uses: actions/download-artifact@v8
+        with:
+          pattern: report-*
+          path: _reports
+        continue-on-error: true
+
+      - name: Config
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Prepare
+        id: site
+        env:
+          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+          SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+          GOOGLE_ANALYTICS_ID: ${{ vars.GOOGLE_ANALYTICS_ID }}
+        run: |
+          chmod +x _tool/report
+          _tool/report build _reports _site --assets _tool/site
+
+      - name: Summary
+        run: _tool/report readme _reports README.md
+
+      - name: Upload README
+        uses: actions/upload-artifact@v7
+        with:
+          name: generated-readme
+          path: README.md
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-26.04
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Run
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  readme:
+    needs: build
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download
+        uses: actions/download-artifact@v8
+        with:
+          name: generated-readme
+          path: _readme
+
+      - name: Commit
+        env:
+          COMMIT_NAME: ${{ vars.BDD_COMMIT_NAME || 'Adam Ross' }}
+          COMMIT_EMAIL: ${{ vars.BDD_COMMIT_EMAIL || '14985050+r055a@users.noreply.github.com' }}
+        run: |
+          if ! git diff --quiet "$GITHUB_SHA" HEAD -- . ':(exclude)README.md'; then
+            echo 'Source files changed during the run. Deploy the latest main.' >&2
+            exit 1
+          fi
+          cp _readme/README.md README.md
+          git config user.name "$COMMIT_NAME"
+          git config user.email "$COMMIT_EMAIL"
+          git add README.md
+          if ! git diff --cached --quiet; then
+            git commit -m "Create README.md"
+            git push origin HEAD:main
+          fi
+
+  status:
+    needs: [compile, test, build, deploy, readme]
+    if: always()
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Status
+        env:
+          COMPILE_RESULT: ${{ needs.compile.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          ALL_PASSED: ${{ needs.build.outputs.all_passed }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          README_RESULT: ${{ needs.readme.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+        run: |
+          if [ "$COMPILE_RESULT" != success ] || [ "$TEST_RESULT" != success ] || [ "$BUILD_RESULT" != success ] || [ "$DEPLOY_RESULT" != success ] || [ "$README_RESULT" != success ] || [ "$ALL_PASSED" != true ]; then
+            echo "Compile: $COMPILE_RESULT; tests: $TEST_RESULT; build: $BUILD_RESULT; deployment: $DEPLOY_RESULT; README: $README_RESULT"
+            exit 1
+          fi
+          echo 'Pass'

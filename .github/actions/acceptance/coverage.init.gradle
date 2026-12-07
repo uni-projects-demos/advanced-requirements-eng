@@ -1,0 +1,122 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+import org.gradle.api.GradleException
+import org.gradle.api.tasks.testing.Test
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+
+final String jacocoVersion = '0.8.12'
+
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        project.pluginManager.withPlugin('java') {
+            project.pluginManager.apply('jacoco')
+        }
+    }
+}
+
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+
+    if (!root.plugins.hasPlugin('java') || root.tasks.findByName('cucumber') == null) {
+        return
+    }
+
+    root.jacoco.toolVersion = jacocoVersion
+
+    if (System.getenv('BDD_COVERAGE_RUN') == '1') {
+        root.tasks.named('cucumber') {
+            outputs.upToDateWhen { false }
+        }
+
+        root.tasks.withType(Test).configureEach { task ->
+            task.extensions.getByType(JacocoTaskExtension).enabled = false
+        }
+    }
+
+    final File data = root.file("${root.buildDir}/jacoco/bdd-cucumber.exec")
+    final File agent = root.file("${root.buildDir}/jacoco/bdd-agent.jar")
+    final File xml = root.file("${root.buildDir}/reports/jacoco/bdd/bddCucumberCoverage.xml")
+    final File html = root.file("${root.buildDir}/reports/jacoco/bdd/html")
+
+    root.tasks.create('bddCucumberCoverage') {
+        doLast {
+            if (!data.isFile() || data.length() == 0) {
+                throw new GradleException("JaCoCo execution data is missing: ${data}")
+            }
+
+            def main = root.sourceSets.main
+            def classes = main.output.classesDirs.files.findAll { it.isDirectory() }
+
+            if (classes.isEmpty()) {
+                throw new GradleException('No compiled main classes found for JaCoCo.')
+            }
+
+            def cli = root.configurations.detachedConfiguration(
+                root.dependencies.create("org.jacoco:org.jacoco.cli:${jacocoVersion}:nodeps")
+            )
+            cli.transitive = false
+
+            final List<String> arguments = ['report', data.absolutePath]
+
+            classes.each { dir ->
+                arguments.addAll(['--classfiles', dir.absolutePath])
+            }
+
+            main.allJava.srcDirs.findAll { it.isDirectory() }.each { dir ->
+                arguments.addAll(['--sourcefiles', dir.absolutePath])
+            }
+
+            xml.parentFile.mkdirs()
+
+            if (xml.exists() && !xml.delete()) {
+                throw new GradleException("Could not remove stale JaCoCo report: ${xml}")
+            }
+
+            arguments.addAll([
+                '--xml', xml.absolutePath,
+                '--html', html.absolutePath,
+                '--name', root.name,
+            ])
+
+            root.javaexec { spec ->
+                spec.classpath(cli)
+                spec.mainClass.set('org.jacoco.cli.internal.Main')
+                spec.args(arguments)
+            }
+
+            if (!xml.isFile() || xml.length() == 0) {
+                throw new GradleException("JaCoCo XML report was not generated: ${xml}")
+            }
+
+            root.logger.lifecycle("JaCoCo XML report ready: ${xml}")
+
+            final File htmlIndex = new File(html, 'index.html')
+
+            if (!htmlIndex.isFile()) {
+                throw new GradleException("JaCoCo HTML report was not generated: ${html}")
+            }
+
+            root.logger.lifecycle("JaCoCo HTML report ready: ${html}")
+        }
+    }
+
+    root.tasks.create('bddCoverageSetup') {
+        doLast {
+            def runtime = root.configurations.detachedConfiguration(
+                root.dependencies.create("org.jacoco:org.jacoco.agent:${jacocoVersion}:runtime")
+            )
+            runtime.transitive = false
+
+            agent.parentFile.mkdirs()
+
+            Files.copy(
+                runtime.singleFile.toPath(),
+                agent.toPath(),
+                StandardCopyOption.REPLACE_EXISTING
+            )
+
+            root.logger.lifecycle("JaCoCo agent ready: ${agent}")
+        }
+    }
+}

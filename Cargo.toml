@@ -1,0 +1,121 @@
+[package]
+name = "advanced-requirements-eng"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.100"
+authors = ["Adam Ross"]
+repository = "https://github.com/uni-projects-demos/advanced-requirements-eng"
+homepage = "https://uni-projects-demos.github.io/advanced-requirements-eng/"
+readme = "README.md"
+keywords = [
+    "requirements-engineering",
+    "behaviour-driven-development",
+    "behavior-driven-development",
+    "acceptance-testing",
+    "test",
+    "tests",
+    "testing",
+    "test-report",
+    "test-reports",
+    "report",
+    "reports",
+    "unit-test",
+    "unit-tests",
+    "automated-testing",
+    "cucumber",
+    "gherkin",
+    "junit",
+    "mockito",
+    "selenium",
+    "jacoco",
+    "typescript",
+    "scss",
+    "art-gallery",
+    "e-commerce",
+    "github-actions",
+    "gradle",
+    "java",
+    "spring-boot",
+    "jsp",
+    "requirements-elicitation",
+    "software-engineering",
+    "test-driven-development",
+    "web-app",
+    "web-application",
+    "website",
+    "site",
+    "web-ui",
+    "website-ui",
+    "ui",
+    "web-user-interface",
+    "website-user-interface",
+    "user-interface",
+    "test-automation",
+    "workflow-automation",
+    "software-quality",
+    "university-of-auckland",
+    "auckland",
+    "softeng",
+    "softeng754",
+    "new-zealand",
+    "nz",
+    "bdd",
+    "tdd",
+    "javaserver-pages",
+    "code-coverage",
+    "code-cov",
+    "coverage",
+    "code-quality",
+    "software-quality",
+    "software-testing",
+    "agile",
+    "group-project",
+    "agile-development",
+    "agile-software-development",
+    "agile-processes",
+    "agile-methodlogies",
+    "group",
+    "software-development-group",
+    "software-development-team",
+    "development-team",
+    "development-group",
+    "dev-team",
+    "dev-group",
+    "agile-group",
+    "agile-team",
+    "scrum",
+    "scrum-team",
+    "user-story",
+    "university",
+    "university-project",
+    "project",
+    "projects",
+    "education",
+    "postgraduate",
+    "multilingual",
+    "i18n"
+]
+description = "University of Auckland SOFTENG754 Advanced Requirements Engineering acceptance-test reporting and code coverage analysis: BDD seamless E-commerce Art Gallery web app using Spring Boot and JSP, featuring JUnit, Cucumber/Gherkin and JaCoCo reports."
+
+[package.metadata]
+contributors = [
+    "Fuki Babasaki",
+    "James Coppard",
+    "Adam Ross",
+    "Beverley Sun",
+    "Valerio Terragni",
+]
+
+[dependencies]
+anyhow = "1"
+chrono = "0.4"
+clap = { version = "4", features = ["derive"] }
+regex = "1"
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+walkdir = "2"
+
+[lints.rust]
+unsafe_code = "forbid"

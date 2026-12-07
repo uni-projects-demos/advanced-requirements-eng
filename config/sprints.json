@@ -1,0 +1,79 @@
+{
+  "contributors": [
+    {
+      "name": "Fuki Babasaki",
+      "handle": "FukiBabasaki",
+      "aliases": [
+        "Fuki",
+        "Fuki-UoA",
+        "60748192+Fuki-UoA@users.noreply.github.com",
+        "fbab920"
+      ]
+    },
+    {
+      "name": "James Coppard",
+      "handle": "nzbasic",
+      "aliases": [
+        "James",
+        "54062686+nzbasic@users.noreply.github.com"
+      ]
+    },
+    {
+      "name": "Adam Ross",
+      "handle": "r055a",
+      "aliases": [
+        "14985050+R055A@users.noreply.github.com"
+      ]
+    },
+    {
+      "name": "Beverley Sun",
+      "handle": "beverleysun",
+      "aliases": [
+        "Beverly Sun"
+      ]
+    },
+    {
+      "name": "Valerio Terragni",
+      "handle": "valerio-terragni",
+      "aliases": [
+        "66171778+valerio-terragni@users.noreply.github.com"
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "id": "earlier",
+      "sprint": 4,
+      "mode": "junit",
+      "repository_secret": "REPO_FOUR_NAME",
+      "ref_variable": "REPO_FOUR_REF",
+      "mode_variable": "REPO_FOUR_MODE",
+      "coverage_variable": "REPO_FOUR_COVERAGE_TASK",
+      "contributors": [
+        "beverleysun",
+        "nzbasic",
+        "r055a",
+        "FukiBabasaki",
+        "valerio-terragni"
+      ],
+      "distinct_from_secret": "REPO_FIVE_NAME"
+    },
+    {
+      "id": "later",
+      "sprint": 5,
+      "mode": "legacy",
+      "repository_secret": "REPO_FIVE_NAME",
+      "ref_variable": "REPO_FIVE_REF",
+      "mode_variable": "REPO_FIVE_MODE",
+      "coverage_variable": "REPO_FIVE_COVERAGE_TASK",
+      "contributors": [
+        "beverleysun",
+        "nzbasic",
+        "r055a",
+        "FukiBabasaki",
+        "valerio-terragni"
+      ],
+      "distinct_from_secret": "REPO_FOUR_NAME"
+    }
+  ]
+}

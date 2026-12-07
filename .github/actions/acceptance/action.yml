@@ -1,0 +1,165 @@
+name: acceptance-test
+description: Run Java test suite and report status
+
+inputs:
+  repo_name:
+    description: Repo under test
+    required: true
+  repo_token:
+    description: Auth token for repo checkout
+    required: true
+  repo_ref:
+    description: Optional branch, tag or commit under test
+    required: false
+    default: ''
+  compatibility_mode:
+    description: Test mode (legacy with compatibility patches, native Cucumber, or JUnit)
+    required: false
+    default: legacy
+  coverage_task:
+    description: JaCoCo cov mode (auto, disabled, or custom Gradle report)
+    required: false
+    default: 'off'
+
+outputs:
+  exit_code:
+    description: Exit code returned by Gradle.
+    value: ${{ steps.tests.outputs.exit_code }}
+
+  duration_seconds:
+    description: Wall-clock duration of the Gradle test command.
+    value: ${{ steps.tests.outputs.duration_seconds }}
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        repository: ${{ inputs.repo_name }}
+        token: ${{ inputs.repo_token }}
+        path: project
+        fetch-depth: 0
+        ref: ${{ inputs.repo_ref }}
+        persist-credentials: false
+
+    - name: Setup
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '16.0.2+7'
+        verify-signature: false
+
+    - name: Update
+      if: inputs.compatibility_mode == 'legacy'
+      working-directory: project
+      shell: bash
+      run: |
+        "$GITHUB_WORKSPACE/_tool/report" patch update .
+
+    - name: Norm
+      working-directory: project
+      shell: bash
+      run: |
+        sed -i 's/\r$//' gradlew
+        chmod +x gradlew
+        if [ -f scripts/chrome.sh ]; then
+          sed -i 's/\r$//' scripts/chrome.sh
+          chmod +x scripts/chrome.sh
+        fi
+
+    - name: Fix
+      if: inputs.compatibility_mode == 'legacy'
+      working-directory: project
+      shell: bash
+      run: |
+        "$GITHUB_WORKSPACE/_tool/report" patch fix .
+
+    - name: Config
+      if: inputs.compatibility_mode == 'legacy'
+      working-directory: project
+      shell: bash
+      run: |
+        "$GITHUB_WORKSPACE/_tool/report" patch config .
+
+    - name: Install
+      if: inputs.compatibility_mode != 'junit'
+      working-directory: project
+      shell: bash
+      env:
+        COMPATIBILITY_MODE: ${{ inputs.compatibility_mode }}
+      run: |
+        if [ -f scripts/chrome.sh ]; then
+          ./scripts/chrome.sh
+        elif [ "$COMPATIBILITY_MODE" = "legacy" ]; then
+          echo "Missing legacy Chrome setup script" >&2
+          exit 1
+        fi
+
+    - name: Test
+      id: tests
+      working-directory: project
+      shell: bash
+      env:
+        CUCUMBER_PUBLISH_ENABLED: 'false'
+        COVERAGE_TASK: ${{ inputs.coverage_task }}
+        COMPATIBILITY_MODE: ${{ inputs.compatibility_mode }}
+      run: |
+        if [ "$COMPATIBILITY_MODE" = junit ]; then
+          rm -rf build/test-results/test build/reports/tests/test build/reports/jacoco build/jacoco
+          SECONDS=0
+          TEST_EXIT=0
+          ./gradlew test --no-daemon --console=plain || TEST_EXIT=$?
+          echo "duration_seconds=$SECONDS" >> "$GITHUB_OUTPUT"
+          echo "exit_code=$TEST_EXIT" >> "$GITHUB_OUTPUT"
+          if [ "$COVERAGE_TASK" = auto ] && [ -s build/jacoco/test.exec ]; then
+            ./gradlew jacocoTestReport --no-daemon || echo '::notice::JUnit coverage report failed.'
+          elif [ "$COVERAGE_TASK" != auto ] && [ "$COVERAGE_TASK" != off ]; then
+            ./gradlew "$COVERAGE_TASK" --no-daemon || echo '::notice::Optional coverage task unavailable or failed.'
+          fi
+          exit 0
+        fi
+        printf '\n%s\n' 'projectName=E-commerce Art Gallery' >> cucumber-reporting.properties
+        rm -rf target/cucumber.json target/cucumber-html target/cucumber-report build/reports/jacoco target/site/jacoco
+        rm -f build/jacoco/bdd-cucumber.exec
+        SECONDS=0
+        TEST_EXIT=0
+        if [ "$COVERAGE_TASK" = auto ]; then
+          INIT="$GITHUB_ACTION_PATH/coverage.init.gradle"
+          AGENT="$PWD/build/jacoco/bdd-agent.jar"
+          DATA="$PWD/build/jacoco/bdd-cucumber.exec"
+          rm -f "$AGENT"
+          # Keep the ordinary unit suite outside Cucumber coverage.
+          ./gradlew test --no-daemon --console=plain || TEST_EXIT=$?
+          if ./gradlew --init-script "$INIT" bddCoverageSetup --no-daemon --console=plain && [ -s "$AGENT" ]; then
+            # Also instruments nested javaexec tasks and child application JVMs.
+            # Do not add test results from the separate ordinary unit suite.
+            CUCUMBER_EXIT=0
+            BDD_COVERAGE_RUN=1 JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-javaagent:$AGENT=destfile=$DATA,append=true" \
+              ./gradlew --init-script "$INIT" cucumber -x test --no-daemon --console=plain || CUCUMBER_EXIT=$?
+            if [ "$TEST_EXIT" -eq 0 ]; then TEST_EXIT=$CUCUMBER_EXIT; fi
+            echo "duration_seconds=$SECONDS" >> "$GITHUB_OUTPUT"
+            echo "exit_code=$TEST_EXIT" >> "$GITHUB_OUTPUT"
+            if [ -s "$DATA" ]; then
+              ./gradlew --init-script "$INIT" bddCucumberCoverage --no-daemon --console=plain || echo '::warning::Cucumber JaCoCo XML generation failed.'
+              if [ ! -s build/reports/jacoco/bdd/bddCucumberCoverage.xml ]; then
+                echo '::warning::Cucumber JaCoCo XML is missing.'
+              fi
+            else
+              echo '::warning::Cucumber JaCoCo execution data is missing.'
+            fi
+            exit 0
+          fi
+          echo '::warning::JaCoCo agent setup failed; running Cucumber without coverage.'
+          CUCUMBER_EXIT=0
+          ./gradlew cucumber -x test --no-daemon --console=plain || CUCUMBER_EXIT=$?
+          if [ "$TEST_EXIT" -eq 0 ]; then TEST_EXIT=$CUCUMBER_EXIT; fi
+        else
+          ./gradlew test cucumber --no-daemon --console=plain || TEST_EXIT=$?
+        fi
+        echo "duration_seconds=$SECONDS" >> "$GITHUB_OUTPUT"
+        echo "exit_code=$TEST_EXIT" >> "$GITHUB_OUTPUT"
+        if [ "$COVERAGE_TASK" != auto ] && [ "$COVERAGE_TASK" != off ]; then
+          ./gradlew "$COVERAGE_TASK" --no-daemon --console=plain || echo '::warning::Custom coverage task failed.'
+        fi
+        exit 0

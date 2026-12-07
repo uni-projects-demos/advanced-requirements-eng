@@ -1,0 +1,137 @@
+{
+  "name": "advanced-requirements-eng",
+  "version": "1.0.0",
+  "description": "Multilingual acceptance-test reporting and code coverage analysis dashboard for University of Auckland postgraduate SOFTENG754 Advanced Requirements Engineering: BDD seamless E-commerce Art Gallery web app using Spring Boot and JSP, featuring JUnit, Cucumber/Gherkin and JaCoCo reports.",
+  "author": {
+    "name": "Adam Ross",
+    "url": "https://github.com/r055a"
+  },
+  "contributors": [
+    {
+      "name": "Fuki Babasaki",
+      "url": "https://github.com/FukiBabasaki"
+    },
+    {
+      "name": "James Coppard",
+      "url": "https://github.com/nzbasic"
+    },
+    {
+      "name": "Beverley Sun",
+      "url": "https://github.com/beverleysun"
+    },
+    {
+      "name": "Valerio Terragni",
+      "url": "https://github.com/valerio-terragni"
+    }
+  ],
+  "private": true,
+  "engines": {
+    "node": ">=26.14"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uni-projects-demos/advanced-requirements-eng.git"
+  },
+  "homepage": "https://uni-projects-demos.github.io/advanced-requirements-eng/",
+  "bugs": {
+    "url": "https://github.com/uni-projects-demos/advanced-requirements-eng/issues"
+  },
+  "keywords": [
+    "requirements-engineering",
+    "behaviour-driven-development",
+    "behavior-driven-development",
+    "acceptance-testing",
+    "test",
+    "tests",
+    "testing",
+    "test-report",
+    "test-reports",
+    "report",
+    "reports",
+    "unit-test",
+    "unit-tests",
+    "automated-testing",
+    "cucumber",
+    "gherkin",
+    "junit",
+    "mockito",
+    "selenium",
+    "jacoco",
+    "typescript",
+    "scss",
+    "art-gallery",
+    "e-commerce",
+    "github-actions",
+    "gradle",
+    "java",
+    "spring-boot",
+    "jsp",
+    "requirements-elicitation",
+    "software-engineering",
+    "test-driven-development",
+    "web-app",
+    "web-application",
+    "website",
+    "site",
+    "web-ui",
+    "website-ui",
+    "ui",
+    "web-user-interface",
+    "website-user-interface",
+    "user-interface",
+    "test-automation",
+    "workflow-automation",
+    "software-quality",
+    "university-of-auckland",
+    "auckland",
+    "softeng",
+    "softeng754",
+    "new-zealand",
+    "nz",
+    "bdd",
+    "tdd",
+    "javaserver-pages",
+    "code-coverage",
+    "code-cov",
+    "coverage",
+    "code-quality",
+    "software-quality",
+    "software-testing",
+    "agile",
+    "group-project",
+    "agile-development",
+    "agile-software-development",
+    "agile-processes",
+    "agile-methodlogies",
+    "group",
+    "software-development-group",
+    "software-development-team",
+    "development-team",
+    "development-group",
+    "dev-team",
+    "dev-group",
+    "agile-group",
+    "agile-team",
+    "scrum",
+    "scrum-team",
+    "user-story",
+    "university",
+    "university-project",
+    "project",
+    "projects",
+    "education",
+    "postgraduate",
+    "multilingual",
+    "i18n"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && sass --no-source-map style.scss dist/style.css"
+  },
+  "devDependencies": {
+    "sass": "1.108.2",
+    "typescript": "7.0.2"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true
+  }
+}
